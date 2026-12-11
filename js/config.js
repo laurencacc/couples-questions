@@ -6,6 +6,6 @@
 // in this browser only, and lets you play as both partners.
 
 export const CONFIG = {
-  SUPABASE_URL: "https://supabase.com/dashboard/project/tcgccbwduekvlgiajsqr",
+  SUPABASE_URL: "https://tcgccbwduekvlgiajsqr.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_XZbF_NtEeuemmdAT0ZT34g_Kgl15ZYA",
 };

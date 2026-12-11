@@ -33,14 +33,39 @@ You need two free accounts: GitHub (hosts the website) and Supabase (stores the 
 
 1. Sign up at [supabase.com](https://supabase.com) and create a new project. Any region is fine.
 2. Go to **SQL Editor → New query**. Paste in all of `supabase/schema.sql` and click **Run**.
-3. Go to **Project Settings → API**. Copy the **Project URL** and the **anon public** key.
+3. Go to **Project Settings → API**. Copy the **Project URL** and the **publishable** (or "anon public") key.
+   The Project URL looks like `https://abcdefgh.supabase.co`. It is not the dashboard link in your browser's address bar.
 4. Paste both into `js/config.js`. These are safe to make public. The database rules decide who can see what.
 
-### 3. Turn on email sign-in
+### 3. Set up email (custom SMTP)
+
+Supabase's built-in email only sends to people on your Supabase team, and only 2 emails an hour. It also won't let you edit the email text. So your partner can't sign in until you hook up your own email sender. A Gmail account works and is free.
+
+**Make a Gmail app password:**
+
+1. Go to [myaccount.google.com](https://myaccount.google.com) → **Security**. Turn on **2-Step Verification** if it's off.
+2. Go to [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). Name it "Supabase" and click **Create**.
+3. Copy the 16-letter password. You only see it once.
+
+**Add it to Supabase:**
+
+1. Go to **Authentication → Emails → SMTP Settings**. Turn on **Enable custom SMTP**.
+2. Fill in:
+   - Sender email: your Gmail address
+   - Sender name: Sharing a Brain Cell
+   - Host: `smtp.gmail.com`
+   - Port: `465`
+   - Username: your full Gmail address
+   - Password: the app password, with no spaces
+3. Click **Save**.
+
+Emails will come from your Gmail address, so your partner will see it. If you'd rather not, Brevo has a free plan that works the same way.
+
+### 4. Turn on email sign-in
 
 1. In Supabase, go to **Authentication → URL Configuration**.
 2. Set **Site URL** to your GitHub Pages address from step 1.
-3. Go to **Authentication → Email Templates → Magic Link**. Add this line so the email also has a 6-digit code:
+3. Go to **Authentication → Emails → Templates → Magic Link**. Add this line so the email also has a 6-digit code:
 
    ```
    <p>Or type this code in the app: {{ .Token }}</p>
@@ -48,9 +73,7 @@ You need two free accounts: GitHub (hosts the website) and Supabase (stores the 
 
    Why: on iPhone, an app saved to the home screen can't open email links. The link opens in Safari instead. The code lets you sign in inside the app.
 
-Supabase's built-in email only sends a few emails per hour. That's fine for two people. If you hit the limit, wait an hour.
-
-### 4. Turn on the AI check (optional)
+### 5. Turn on the AI check (optional)
 
 Without this step, the app still works. You just won't see an AI score, and you judge each guess yourselves.
 
