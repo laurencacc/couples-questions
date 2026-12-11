@@ -1,11 +1,14 @@
 // Supabase Edge Function: check-guess
 //
-// Once both partners have answered, this asks Claude how close each guess
+// Once both partners have answered, this asks an AI how close each guess
 // was, and saves a 0-100 score plus a one-line reason. It runs on
-// Supabase's servers so your Anthropic API key is never sent to the phone.
+// Supabase's servers so your API key is never sent to the phone.
 //
-// Needs one secret: ANTHROPIC_API_KEY (see README, step 4).
-// Optional secret: AI_MODEL (defaults to claude-haiku-5-5, the cheapest).
+// Needs ONE of these secrets (see README, step 4):
+//   GROQ_API_KEY       free, from console.groq.com
+//   ANTHROPIC_API_KEY  paid, from console.anthropic.com (Claude)
+// If both are set, Groq is used.
+// Optional secret: AI_MODEL, to pick a different model.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -26,8 +29,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
   try {
-    const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-    if (!apiKey) return reply({ error: "AI is not set up yet." }, 503);
+    if (!Deno.env.get("GROQ_API_KEY") && !Deno.env.get("ANTHROPIC_API_KEY")) {
+      return reply({ error: "AI is not set up yet." }, 503);
+    }
 
     // 1. Who is asking? (Uses the signed-in person's login.)
     const asUser = createClient(
@@ -55,7 +59,7 @@ Deno.serve(async (req) => {
       { id: mine.id, real: theirs.self_answer, guess: mine.guess },
       { id: theirs.id, real: mine.self_answer, guess: theirs.guess },
     ];
-    const scores = await askClaude(apiKey, String(questionText ?? "").slice(0, 300), pairs);
+    const scores = await askAI(String(questionText ?? "").slice(0, 300), pairs);
 
     // 4. Save the scores. Clients can't write these columns, so we use the
     //    service key here, and only touch the two rows we just checked.
@@ -78,7 +82,7 @@ Deno.serve(async (req) => {
 
 type Pair = { id: string; real: string; guess: string };
 
-async function askClaude(apiKey: string, question: string, pairs: Pair[]) {
+async function askAI(question: string, pairs: Pair[]) {
   const prompt = `Two partners play a game. Each answered a question about themselves,
 then guessed what the other person answered. Score how close each guess is
 to the real answer, from 0 to 100.
@@ -100,10 +104,41 @@ ${pairs.map((p, i) => `Guess ${i + 1}:\n<real>${p.real}</real>\n<guess>${p.guess
 Reply with only JSON, like this:
 [{"score": 80, "reason": "short, friendly reason under 15 words"}, {"score": 20, "reason": "..."}]`;
 
+  const groqKey = Deno.env.get("GROQ_API_KEY");
+  const text = groqKey ? await callGroq(groqKey, prompt) : await callClaude(prompt);
+
+  const json = text.match(/\[[\s\S]*\]/)?.[0];
+  const parsed = JSON.parse(json ?? "[]");
+  return pairs.map((p, i) => {
+    const raw = parsed[i] ?? {};
+    const score = Math.max(0, Math.min(100, Math.round(Number(raw.score) || 0)));
+    const reason = String(raw.reason ?? "").slice(0, 160);
+    return { id: p.id, score, reason };
+  });
+}
+
+// Groq: free tier, no credit card. Model list: console.groq.com/docs/models
+async function callGroq(apiKey: string, prompt: string): Promise<string> {
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: Deno.env.get("AI_MODEL") || "openai/gpt-oss-20b",
+      max_completion_tokens: 1500,
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+  if (!res.ok) throw new Error(`Groq API error ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content ?? "";
+}
+
+// Claude: paid, from console.anthropic.com
+async function callClaude(prompt: string): Promise<string> {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
-      "x-api-key": apiKey,
+      "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!,
       "anthropic-version": "2023-06-01",
       "content-type": "application/json",
     },
@@ -114,16 +149,6 @@ Reply with only JSON, like this:
     }),
   });
   if (!res.ok) throw new Error(`Anthropic API error ${res.status}: ${await res.text()}`);
-
   const data = await res.json();
-  const text: string = data.content?.find((c: { type: string }) => c.type === "text")?.text ?? "";
-  const json = text.match(/\[[\s\S]*\]/)?.[0];
-  const parsed = JSON.parse(json ?? "[]");
-
-  return pairs.map((p, i) => {
-    const raw = parsed[i] ?? {};
-    const score = Math.max(0, Math.min(100, Math.round(Number(raw.score) || 0)));
-    const reason = String(raw.reason ?? "").slice(0, 160);
-    return { id: p.id, score, reason };
-  });
+  return data.content?.find((c: { type: string }) => c.type === "text")?.text ?? "";
 }

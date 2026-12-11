@@ -20,7 +20,7 @@ Then open http://localhost:8000.
 
 ## Setting it up for real
 
-You need two free accounts: GitHub (hosts the website) and Supabase (stores the answers). The AI check also needs an Anthropic API key, which costs a little per use. Each day costs well under a cent with the default model.
+You need two free accounts: GitHub (hosts the website) and Supabase (stores the answers). The AI check also needs an API key. Groq has a free one. Claude's costs a little per use.
 
 ### 1. Put the website on GitHub Pages
 
@@ -59,15 +59,27 @@ One iPhone thing to know: Safari and the home-screen app keep separate logins. I
 
 Without this step, the app still works. You just won't see an AI score, and you judge each guess yourselves.
 
-**Get a key**
+You can use a free AI (Groq) or a paid one (Claude). Pick one.
 
-1. Go to [console.anthropic.com](https://console.anthropic.com) and sign in.
-2. Add a small amount of credit under **Billing**. The API is pay-as-you-go.
+**Option A: Groq (free, no credit card)**
+
+1. Go to [console.groq.com](https://console.groq.com) and sign up.
+2. Go to **API Keys → Create API Key**. Copy it. It starts with `gsk_`.
+3. Optional, for extra privacy: go to **Settings → Data Controls** and turn on **Zero Data Retention**.
+
+The secret name for this key is `GROQ_API_KEY`.
+
+**Option B: Claude (paid, pay-as-you-go)**
+
+1. Go to [console.anthropic.com](https://console.anthropic.com) and sign in. A Claude Pro plan doesn't include API use.
+2. Add a small amount of credit under **Billing**.
 3. Go to **API Keys → Create Key**. Copy it. It starts with `sk-ant-`.
+
+The secret name for this key is `ANTHROPIC_API_KEY`.
 
 **Add it to Supabase (all in the browser)**
 
-1. Go to **Edge Functions → Secrets**. Add a secret named `ANTHROPIC_API_KEY` and paste your key as the value.
+1. Go to **Edge Functions → Secrets**. Add a secret with the name from above (`GROQ_API_KEY` or `ANTHROPIC_API_KEY`) and paste your key as the value.
 2. Go to **Edge Functions → Functions → Deploy a new function → Via Editor**.
 3. Delete the sample code. Paste in all of `supabase/functions/check-guess/index.ts`.
 4. Name the function exactly `check-guess`, then click **Deploy**.
@@ -83,7 +95,7 @@ Prefer the command line? This does the same thing:
 ```
 supabase login
 supabase link --project-ref YOUR-PROJECT-REF
-supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
+supabase secrets set GROQ_API_KEY=gsk_...
 supabase functions deploy check-guess
 ```
 
