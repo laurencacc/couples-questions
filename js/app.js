@@ -1,5 +1,5 @@
-import { QUESTIONS } from "./questions.js";
-import { createBackend, localDay } from "./backend.js";
+import { QUESTIONS } from "./questions.js?v=3";
+import { createBackend, localDay } from "./backend.js?v=3";
 
 const app = document.getElementById("app");
 

@@ -3,8 +3,8 @@
 //   - SupabaseBackend: the real thing. Data is shared between two phones.
 //   - DemoBackend: everything saved in this browser, for trying things out.
 
-import { CONFIG } from "./config.js";
-import { localScore } from "./match.js";
+import { CONFIG } from "./config.js?v=3";
+import { localScore } from "./match.js?v=3";
 
 export async function createBackend() {
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
