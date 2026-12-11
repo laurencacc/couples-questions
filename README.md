@@ -40,6 +40,7 @@ You need two free accounts: GitHub (hosts the website) and Supabase (stores the 
 ### 3. Add the PIN sign-in
 
 1. In **SQL Editor → New query**, paste in all of `supabase/02-passcode-pairing.sql` and click **Run**. (Run `schema.sql` first if you haven't yet.)
+   If the app later says "permission denied for table members", also run `supabase/03-fix-access.sql` the same way.
 2. Go to **Authentication → Sign In / Providers**. Turn on **Allow anonymous sign-ins**.
 
 That's it. No email setup needed.

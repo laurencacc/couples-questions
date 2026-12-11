@@ -227,3 +227,9 @@ grant execute on function public.join_couple(text, text) to authenticated;
 grant execute on function public.partner_has_answered(date) to authenticated;
 grant execute on function public.set_verdict(uuid, text) to authenticated;
 grant execute on function public.my_couple_id() to authenticated;
+
+-- Let the app reach these tables. (Some projects don't allow this by default.)
+-- The row level security rules above still decide which rows each person sees.
+grant usage on schema public to authenticated;
+grant select on public.couples, public.members, public.answers to authenticated;
+grant insert on public.answers to authenticated;
