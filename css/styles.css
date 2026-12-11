@@ -8,9 +8,11 @@
   --ink: #3B1C4A;
   --ink-soft: #6E5579;
   --lobe: #FFE3E9;
-  --match: #FF5C82;
-  --close: #FFA9BC;
-  --miss: #CFC3D6;
+  /* The three calls. Buttons and brain cells use the same colors. */
+  --match: #34B86E;   /* Spot on: green */
+  --close: #FFB020;   /* Close: amber */
+  --miss: #EE4B4B;    /* Not quite: red */
+  --pink: #FF5C82;
   --mint: #7FDDB8;
   --focus: #2E7DFF;
 
@@ -71,31 +73,42 @@ strong { font-weight: 700; }
   overflow: visible;
 }
 .cell-small { width: 4.25rem; margin: 0; flex: none; }
+.cell-tiny { width: 2.6rem; margin: 0; }
 
 .cell .lobe { fill: var(--lobe); }
-.cell .lobe-locked { fill: var(--close); opacity: 0.45; }
+.cell .lobe-locked { fill: var(--pink); opacity: 0.4; }
 .cell .lobe-outline,
 .cell .dendrites path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
 .cell .dendrites circle { fill: var(--ink); }
 .cell .bridge { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
-.cell.is-joined .bridge { fill: var(--mint); }
+.cell.is-joined .bridge { fill: var(--pink); }
 .cell-small .lobe-outline,
 .cell-small .dendrites path,
 .cell-small .bridge { stroke-width: 5; }
+.cell-tiny .lobe-outline,
+.cell-tiny .bridge { stroke-width: 7; }
+
+/* Call colors, shared by lobes, dots and buttons */
+.cell pattern rect.f-match, .cell pattern rect.f-close, .cell pattern rect.f-miss { background: none; }
+.f-match { fill: var(--match); background: var(--match); }
+.f-close { fill: var(--close); background: var(--close); }
+.f-miss  { fill: var(--miss);  background: var(--miss); }
+
+/* The AI's guess, before anyone makes the call: striped, dashed edge */
+.cell .lobe-outline.is-guess { stroke-dasharray: 7 6; }
 
 .cell .lobe-fill {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  transform: scaleY(var(--amount));
 }
 
 /* The one big moment: both lobes fill up when results are revealed. */
-.reveal .cell .lobe-fill { animation: fill-up 1.1s cubic-bezier(.2, .8, .2, 1) both; }
-.reveal .cell .lobe-fill-right { animation-delay: 0.15s; }
+.cell.animate .lobe-fill { animation: fill-up 1.1s cubic-bezier(.2, .8, .2, 1) both; }
+.cell.animate .lobe-fill-right { animation-delay: 0.15s; }
 @keyframes fill-up { from { transform: scaleY(0); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal .cell .lobe-fill { animation: none; }
+  .cell.animate .lobe-fill { animation: none; }
 }
 
 /* ---------- Intro screens ---------- */
@@ -169,7 +182,7 @@ button.link {
 }
 .meta { margin: 0; font-weight: 700; display: flex; gap: 0.6rem; align-items: baseline; }
 .streak {
-  background: var(--match);
+  background: var(--pink);
   color: var(--ink);
   border-radius: 999px;
   padding: 0.1rem 0.6rem;
@@ -247,7 +260,46 @@ button.link {
 
 .verdicts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .verdicts button { padding: 0.55rem 0.95rem; }
-.verdicts button.is-picked { background: var(--match); }
+.verdicts button { display: inline-flex; align-items: center; gap: 0.45rem; }
+.verdicts button[data-verdict=match] { background: var(--match); }
+.verdicts button[data-verdict=close] { background: var(--close); }
+.verdicts button[data-verdict=miss]  { background: var(--miss); }
+.verdicts button .dot { display: none; }
+.verdicts button.is-picked { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--ink); }
+.verdicts button.is-picked::before { content: "✓"; }
+
+/* ---------- Color dots and the tally ---------- */
+
+.dot {
+  display: inline-block;
+  width: 0.8rem; height: 0.8rem;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  vertical-align: -0.1rem;
+  margin-right: 0.35rem;
+}
+
+.tally { margin: 2.5rem 0 1.75rem; }
+h1 + .tally { margin-top: 0.5rem; }
+.tally h2 { font-size: 1.1rem; }
+.tally-cells {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+}
+.tally-cells li { display: block; line-height: 0; }
+.tally-counts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.1rem;
+  font-size: 0.95rem;
+}
 
 /* ---------- Past days ---------- */
 

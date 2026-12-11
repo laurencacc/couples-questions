@@ -15,6 +15,7 @@ const state = {
   dayData: null,
   history: [],
   aiTried: new Set(),
+  animated: new Set(), // days whose reveal animation has already played
   pairMode: "start", // "start", "join" or "back"
   flash: "",
   busy: false,
@@ -126,43 +127,92 @@ function shiftDay(day, delta) {
 // ---------------------------------------------------------------------------
 // The brain cell picture
 // ---------------------------------------------------------------------------
-// Two lobes joined in the middle. The left lobe fills with how well you
-// guessed your partner. The right lobe fills with how well they guessed you.
+// Two lobes joined in the middle.
+//   Left lobe:  your guess about your partner (your partner makes the call).
+//   Right lobe: your partner's guess about you (you make the call).
+// Each lobe turns the color of the call: Spot on, Close, or Not quite.
+// Until someone makes the call, it shows the AI's guess, faded with a dashed edge.
 
-const FILL = { match: 1, close: 0.55, miss: 0.12 };
+function lobeState(row) {
+  const level = guessLevel(row);
+  return { level, final: !!row?.verdict };
+}
 
-function brainCell({ left = null, right = null, joined = false, small = false, label = "" }) {
-  const lobe = (side, level) => {
+function brainCell({ left = {}, right = {}, joined = false, size = "big", label = "", animate = false }) {
+  const lobe = (side, { level = null, final = true }) => {
     const d =
       side === "left"
         ? "M96 60 C96 31 77 15 54 17 C30 19 13 37 15 61 C17 86 35 103 58 101 C80 99 96 87 96 60 Z"
         : "M104 60 C104 31 123 15 146 17 C170 19 187 37 185 61 C183 86 165 103 142 101 C120 99 104 87 104 60 Z";
-    const amount = level in FILL ? FILL[level] : 0;
-    const tone = level === "miss" ? "var(--miss)" : level === "close" ? "var(--close)" : "var(--match)";
+    const colored = level === "match" || level === "close" || level === "miss";
+    const guess = colored && !final ? "is-guess" : "";
     const id = `clip-${side}-${Math.random().toString(36).slice(2, 8)}`;
+    // The AI's guess shows as stripes in the call's color; a real call is solid.
+    const stripes = guess
+      ? `<pattern id="s-${id}" patternUnits="userSpaceOnUse" width="14" height="14" patternTransform="rotate(45)">
+           <rect width="14" height="14" fill="var(--lobe)"/><rect width="7" height="14" class="f-${level}"/>
+         </pattern>`
+      : "";
     return `
-      <clipPath id="${id}"><path d="${d}"/></clipPath>
+      <clipPath id="${id}"><path d="${d}"/></clipPath>${stripes}
       <path d="${d}" class="lobe ${level === "locked" ? "lobe-locked" : ""}"/>
-      <g clip-path="url(#${id})">
-        <rect class="lobe-fill lobe-fill-${side}" x="0" y="10" width="200" height="100"
-          style="--amount:${amount}; fill:${tone}"/>
-      </g>
-      <path d="${d}" class="lobe-outline"/>`;
+      ${colored ? `<g clip-path="url(#${id})">
+        <rect class="lobe-fill lobe-fill-${side} f-${level} ${guess}" x="0" y="10" width="200" height="100"
+          ${guess ? `style="fill:url(#s-${id})"` : ""}/>
+      </g>` : ""}
+      <path d="${d}" class="lobe-outline ${guess}"/>`;
   };
 
   return `
-    <svg class="cell ${small ? "cell-small" : ""} ${joined ? "is-joined" : ""}"
+    <svg class="cell cell-${size} ${joined ? "is-joined" : ""} ${animate ? "animate" : ""}"
       viewBox="0 0 200 120" role="img" aria-label="${escape(label)}">
-      <g class="dendrites">
+      ${size === "tiny" ? "" : `<g class="dendrites">
         <path d="M18 44 C8 38 6 28 2 22"/><circle cx="2" cy="22" r="2.5"/>
         <path d="M16 74 C6 80 4 92 6 100"/><circle cx="6" cy="100" r="2.5"/>
         <path d="M182 44 C192 38 194 28 198 22"/><circle cx="198" cy="22" r="2.5"/>
         <path d="M184 74 C194 80 196 92 194 100"/><circle cx="194" cy="100" r="2.5"/>
-      </g>
+      </g>`}
       ${lobe("left", left)}
       ${lobe("right", right)}
       <path class="bridge" d="M88 53 Q100 47 112 53 L112 67 Q100 73 88 67 Z"/>
     </svg>`;
+}
+
+// The tally: one tiny brain cell per day, oldest first, plus a count of
+// each kind of call.
+function tallyHtml() {
+  const myId = state.user.id;
+  const byDay = {};
+  for (const row of state.history) (byDay[row.day] ||= []).push(row);
+  const days = Object.keys(byDay).sort();
+
+  const counts = { match: 0, close: 0, miss: 0 };
+  const cells = days.map((day) => {
+    const rows = byDay[day];
+    const mine = rows.find((r) => r.user_id === myId);
+    const theirs = rows.find((r) => r.user_id !== myId);
+    const date = new Date(day + "T12:00:00Z").toLocaleDateString(undefined, {
+      month: "short", day: "numeric", timeZone: "UTC",
+    });
+    if (!mine || !theirs) {
+      return `<li title="${date}: skipped">${brainCell({ size: "tiny", label: `${date}: skipped` })}</li>`;
+    }
+    const left = lobeState(mine);
+    const right = lobeState(theirs);
+    for (const s of [left, right]) if (s.level in counts) counts[s.level]++;
+    const text = `${date}: ${dayScore(mine, theirs)} of 4`;
+    return `<li title="${text}">${brainCell({ left, right, joined: true, size: "tiny", label: text })}</li>`;
+  });
+
+  if (!cells.length) return "";
+  const count = (level) =>
+    `<li><span class="dot f-${level}" aria-hidden="true"></span>${counts[level]} ${VERDICT_WORDS[level].toLowerCase()}</li>`;
+  return `
+    <section class="tally">
+      <h2>Every day so far</h2>
+      <ol class="tally-cells">${cells.join("")}</ol>
+      <ul class="tally-counts">${count("match")}${count("close")}${count("miss")}</ul>
+    </section>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -228,7 +278,7 @@ function pairScreen() {
   return `
     <section class="intro">
       <h1 class="wordmark">Sharing a Brain Cell</h1>
-      ${brainCell({ left: "match", right: "close", joined: true, label: "A brain cell with two lobes" })}
+      ${brainCell({ left: { level: "match" }, right: { level: "close" }, joined: true, label: "A brain cell with two lobes" })}
       <p class="lede">One question a day. Answer it for yourself, then guess what your partner said.</p>
       <div class="choices" role="group" aria-label="How do you want to start?">
         ${choice("start", "Start a pair")}${choice("join", "Join a pair")}${choice("back", "Sign back in")}
@@ -295,14 +345,15 @@ function todayScreen() {
         }</p>
         <button class="primary" ${state.busy ? "disabled" : ""}>Lock in my answers</button>
       </form>
-      ${flashHtml()}`;
+      ${flashHtml()}
+      ${tallyHtml()}`;
   }
 
   // 2. You answered, partner hasn't
   if (!theirs) {
     return `
       ${questionBlock}
-      ${brainCell({ left: "locked", right: null, label: "Your half is in. Waiting for your partner." })}
+      ${brainCell({ left: { level: "locked" }, label: "Your half is in. Waiting for your partner." })}
       <h2>Locked in. Waiting for ${partnerName}.</h2>
       <dl class="pair">
         <div><dt>You said</dt><dd>${escape(mine.self_answer)}</dd></div>
@@ -310,14 +361,18 @@ function todayScreen() {
       </dl>
       <p>You'll both see the results once ${partnerName} answers.</p>
       <button data-action="refresh">Check again</button>
-      ${flashHtml()}`;
+      ${flashHtml()}
+      ${tallyHtml()}`;
   }
 
   // 3. Both answered: the reveal
-  const yourGuess = guessLevel(mine);
-  const theirGuess = guessLevel(theirs);
+  const left = lobeState(mine);
+  const right = lobeState(theirs);
   const total = dayScore(mine, theirs);
-  const scored = yourGuess && theirGuess;
+  const scored = left.level && right.level;
+  const bothCalled = left.final && right.final;
+  const animate = !state.animated.has(state.day);
+  state.animated.add(state.day);
 
   const aiLine = (row) =>
     row.ai_score == null
@@ -329,18 +384,19 @@ function todayScreen() {
       ${["match", "close", "miss"].map((v) => `
         <button data-action="verdict" data-id="${row.id}" data-verdict="${v}"
           class="${row.verdict === v ? "is-picked" : ""}" aria-pressed="${row.verdict === v}">
-          ${VERDICT_WORDS[v]}</button>`).join("")}
+          <span class="dot f-${v}" aria-hidden="true"></span>${VERDICT_WORDS[v]}</button>`).join("")}
     </div>`;
 
   return `
     ${questionBlock}
     <div class="reveal">
       ${brainCell({
-        left: yourGuess, right: theirGuess, joined: true,
+        left, right, joined: true, animate,
         label: `Today's score: ${total} out of 4`,
       })}
       <p class="lobe-labels" aria-hidden="true"><span>Your guess</span><span>${partnerName}'s guess</span></p>
       <p class="score"><strong>${total} of 4.</strong> ${scored ? SCORE_LINES[total] : "Scoring…"}</p>
+      ${scored && !bothCalled ? `<p class="fine">Stripes mean it's the AI's guess. It turns solid once the call is made.</p>` : ""}
     </div>
 
     <section class="result">
@@ -363,12 +419,13 @@ function todayScreen() {
       ${aiLine(mine)}
       <p class="ask">${
         mine.verdict
-          ? `${partnerName} says: <strong>${VERDICT_WORDS[mine.verdict]}</strong>`
+          ? `${partnerName} says: <span class="dot f-${mine.verdict}" aria-hidden="true"></span><strong>${VERDICT_WORDS[mine.verdict]}</strong>`
           : `Waiting for ${partnerName} to judge your guess.`
       }</p>
     </section>
     <p class="fine">Come back tomorrow for a new question.</p>
-    ${flashHtml()}`;
+    ${flashHtml()}
+    ${tallyHtml()}`;
 }
 
 function historyScreen() {
@@ -377,7 +434,7 @@ function historyScreen() {
   const days = Object.keys(byDay).filter((d) => d !== state.day).sort().reverse();
 
   if (!days.length) {
-    return `<h1>Past days</h1><p>Nothing here yet. Your answers show up here from tomorrow on.</p>`;
+    return `<h1>Past days</h1>${tallyHtml()}<p>Nothing else here yet. Your answers show up here from tomorrow on.</p>`;
   }
 
   const myId = state.user.id;
@@ -399,7 +456,7 @@ function historyScreen() {
       <li class="past">
         <details>
           <summary>
-            ${brainCell({ left: guessLevel(mine), right: guessLevel(theirs), joined: true, small: true, label: `${total} of 4` })}
+            ${brainCell({ left: lobeState(mine), right: lobeState(theirs), joined: true, size: "small", label: `${total} of 4` })}
             <span><span class="past-date">${date}</span><span class="past-q">${escape(q.text)}</span></span>
             <span class="past-score">${total}/4</span>
           </summary>
@@ -413,7 +470,7 @@ function historyScreen() {
       </li>`;
   });
 
-  return `<h1>Past days</h1><ul class="history">${items.join("")}</ul>`;
+  return `<h1>Past days</h1>${tallyHtml()}<ul class="history">${items.join("")}</ul>`;
 }
 
 function settingsScreen() {
