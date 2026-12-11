@@ -63,9 +63,22 @@ class SupabaseBackend {
     this.user = data.user;
   }
 
-  async signBackIn(code, nickname, pin) {
+  // Runs a database function. If this phone's saved login belongs to an
+  // account that was deleted (error 23503), it gets a fresh login and tries once more.
+  async rpcFresh(name, args) {
     await this.ensureSession();
-    const { data, error } = await this.sb.rpc("sign_back_in", {
+    let result = await this.sb.rpc(name, args);
+    if (result.error?.code === "23503") {
+      await this.sb.auth.signOut({ scope: "local" });
+      this.user = null;
+      await this.ensureSession();
+      result = await this.sb.rpc(name, args);
+    }
+    return result;
+  }
+
+  async signBackIn(code, nickname, pin) {
+    const { data, error } = await this.rpcFresh("sign_back_in", {
       p_code: code.trim().toUpperCase(),
       p_nickname: nickname,
       p_pin: pin,
@@ -95,8 +108,7 @@ class SupabaseBackend {
   }
 
   async createCouple(nickname, timezone, pin) {
-    await this.ensureSession();
-    const { data, error } = await this.sb.rpc("create_couple", {
+    const { data, error } = await this.rpcFresh("create_couple", {
       p_nickname: nickname,
       p_timezone: timezone,
       p_pin: pin,
@@ -106,8 +118,7 @@ class SupabaseBackend {
   }
 
   async joinCouple(code, nickname, pin) {
-    await this.ensureSession();
-    const { error } = await this.sb.rpc("join_couple", {
+    const { error } = await this.rpcFresh("join_couple", {
       p_code: code.trim().toUpperCase(),
       p_nickname: nickname,
       p_pin: pin,
