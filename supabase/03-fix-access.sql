@@ -15,5 +15,10 @@ grant insert on public.answers to authenticated;
 -- The PIN table stays locked. No access at all from the app.
 revoke all on public.member_secrets from anon, authenticated;
 
+-- The AI check function saves scores using Supabase's server role.
+-- Some projects don't give it table access by default either.
+grant usage on schema public to service_role;
+grant all on public.couples, public.members, public.answers, public.member_secrets to service_role;
+
 -- Tell Supabase's API to pick up the new tables right away.
 notify pgrst, 'reload schema';

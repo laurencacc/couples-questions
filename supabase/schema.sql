@@ -233,3 +233,5 @@ grant execute on function public.my_couple_id() to authenticated;
 grant usage on schema public to authenticated;
 grant select on public.couples, public.members, public.answers to authenticated;
 grant insert on public.answers to authenticated;
+grant usage on schema public to service_role;
+grant all on public.couples, public.members, public.answers to service_role;

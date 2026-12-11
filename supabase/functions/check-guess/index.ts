@@ -68,11 +68,13 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
     for (const s of scores) {
-      await admin.from("answers")
+      const { error: saveError } = await admin.from("answers")
         .update({ ai_score: s.score, ai_reason: s.reason })
         .eq("id", s.id)
         .is("ai_score", null);
+      if (saveError) throw new Error(`Couldn't save the score: ${saveError.message}`);
     }
+    console.log("Saved AI scores:", scores.map((s) => s.score).join(", "));
     return reply({ ok: true });
   } catch (err) {
     console.error(err);
