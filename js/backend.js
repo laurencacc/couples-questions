@@ -30,7 +30,19 @@ class SupabaseBackend {
 
   async getUser() {
     const { data } = await this.sb.auth.getSession();
-    this.user = data.session?.user ?? null;
+    if (!data.session) {
+      this.user = null;
+      return null;
+    }
+    // Make sure the saved login still exists on the server. If the account
+    // was deleted (for example, after a reset), forget it and start fresh.
+    const { data: check, error } = await this.sb.auth.getUser();
+    if (error && error.status >= 400 && error.status < 500) {
+      await this.sb.auth.signOut({ scope: "local" });
+      this.user = null;
+      return null;
+    }
+    this.user = check?.user ?? data.session.user;
     return this.user;
   }
 

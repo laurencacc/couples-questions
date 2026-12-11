@@ -515,6 +515,7 @@ function friendlyError(err) {
   if (/no pair with that code|doesn't match/i.test(msg)) return "That code doesn't match any pair. Check it and try again.";
   if (/already has two/i.test(msg)) return "That pair already has two people.";
   if (/duplicate key|already answered/i.test(msg)) return "You already answered today.";
+  if (/foreign key|members_user_id_fkey/i.test(msg)) return "Your saved login is out of date. Reload the page and try again.";
   if (/anonymous sign-ins are disabled/i.test(msg)) return "Sign-in is turned off. In Supabase, turn on anonymous sign-ins (see README).";
   if (/rate limit/i.test(msg)) return "Too many tries from this network. Wait a bit, then try again.";
   return msg;
