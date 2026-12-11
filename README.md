@@ -58,20 +58,33 @@ One iPhone thing to know: Safari and the home-screen app keep separate logins. I
 
 Without this step, the app still works. You just won't see an AI score, and you judge each guess yourselves.
 
-1. Get an API key at [console.anthropic.com](https://console.anthropic.com).
-2. Install the Supabase command-line tool. See [the install guide](https://supabase.com/docs/guides/local-development/cli/getting-started).
-3. In this folder, run:
+**Get a key**
 
-   ```
-   supabase login
-   supabase link --project-ref YOUR-PROJECT-REF
-   supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
-   supabase functions deploy check-guess
-   ```
+1. Go to [console.anthropic.com](https://console.anthropic.com) and sign in.
+2. Add a small amount of credit under **Billing**. The API is pay-as-you-go.
+3. Go to **API Keys → Create Key**. Copy it. It starts with `sk-ant-`.
 
-   Your project ref is the part of your Project URL before `.supabase.co`.
+**Add it to Supabase (all in the browser)**
+
+1. Go to **Edge Functions → Secrets**. Add a secret named `ANTHROPIC_API_KEY` and paste your key as the value.
+2. Go to **Edge Functions → Functions → Deploy a new function → Via Editor**.
+3. Delete the sample code. Paste in all of `supabase/functions/check-guess/index.ts`.
+4. Name the function exactly `check-guess`, then click **Deploy**.
+
+To test: both of you answer a question. The results screen should show "AI: 85/100…" under each guess.
+
+If it says "No AI score yet", open the function in Supabase and check its **Logs**. If you see a 401 error, go to the function's **Details** and turn off **Verify JWT**. The function already checks who's signed in by itself.
 
 The key lives on Supabase's server, never in the website code. Never put it in `config.js`.
+
+Prefer the command line? This does the same thing:
+
+```
+supabase login
+supabase link --project-ref YOUR-PROJECT-REF
+supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
+supabase functions deploy check-guess
+```
 
 ## How it works
 
