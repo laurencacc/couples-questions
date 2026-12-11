@@ -1,0 +1,292 @@
+/* Sharing a Brain Cell
+   Butter-yellow paper, plum ink, and a pink brain cell that lights up
+   when you two match. */
+
+:root {
+  --paper: #FFF4C2;
+  --paper-light: #FFFBE6;
+  --ink: #3B1C4A;
+  --ink-soft: #6E5579;
+  --lobe: #FFE3E9;
+  --match: #FF5C82;
+  --close: #FFA9BC;
+  --miss: #CFC3D6;
+  --mint: #7FDDB8;
+  --focus: #2E7DFF;
+
+  --display: "Bricolage Grotesque", "Trebuchet MS", sans-serif;
+  --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem/1.5 var(--body);
+  min-height: 100dvh;
+}
+
+.page {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 7rem;
+  padding-top: max(1.5rem, env(safe-area-inset-top));
+}
+
+h1, h2 { font-family: var(--display); line-height: 1.15; margin: 0 0 0.75rem; }
+h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.3rem; font-weight: 700; }
+p { margin: 0 0 1rem; }
+strong { font-weight: 700; }
+
+/* ---------- Wordmark ---------- */
+
+.wordmark {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(2.4rem, 11vw, 3.4rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  margin: 1.5rem 0 1rem;
+  max-width: 8ch;
+}
+.wordmark.small {
+  font-size: 1.05rem;
+  max-width: none;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- The brain cell ---------- */
+
+.cell {
+  display: block;
+  width: 100%;
+  max-width: 17rem;
+  margin: 0.5rem 0 1rem;
+  overflow: visible;
+}
+.cell-small { width: 4.25rem; margin: 0; flex: none; }
+
+.cell .lobe { fill: var(--lobe); }
+.cell .lobe-locked { fill: var(--close); opacity: 0.45; }
+.cell .lobe-outline,
+.cell .dendrites path { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.cell .dendrites circle { fill: var(--ink); }
+.cell .bridge { fill: var(--paper); stroke: var(--ink); stroke-width: 3; }
+.cell.is-joined .bridge { fill: var(--mint); }
+.cell-small .lobe-outline,
+.cell-small .dendrites path,
+.cell-small .bridge { stroke-width: 5; }
+
+.cell .lobe-fill {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transform: scaleY(var(--amount));
+}
+
+/* The one big moment: both lobes fill up when results are revealed. */
+.reveal .cell .lobe-fill { animation: fill-up 1.1s cubic-bezier(.2, .8, .2, 1) both; }
+.reveal .cell .lobe-fill-right { animation-delay: 0.15s; }
+@keyframes fill-up { from { transform: scaleY(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal .cell .lobe-fill { animation: none; }
+}
+
+/* ---------- Intro screens ---------- */
+
+.intro { padding-top: 1rem; }
+.lede { font-size: 1.2rem; max-width: 26rem; }
+.fine { font-size: 0.92rem; color: var(--ink-soft); }
+.or { text-align: center; color: var(--ink-soft); margin: 0.25rem 0; }
+
+.pair-code {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(2.6rem, 13vw, 3.5rem);
+  letter-spacing: 0.12em;
+  margin: 0.5rem 0 1rem;
+  user-select: all;
+}
+
+/* ---------- Forms and buttons ---------- */
+
+.stack { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+.stack label { font-weight: 700; margin-top: 0.5rem; }
+
+input, textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper-light);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 0.7rem 0.85rem;
+  width: 100%;
+}
+textarea { resize: vertical; min-height: 3.2rem; }
+input::placeholder { color: var(--ink-soft); opacity: 0.7; }
+
+button {
+  font: 700 1rem/1.2 var(--body);
+  color: var(--ink);
+  background: var(--paper-light);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 0.75rem 1.2rem;
+  cursor: pointer;
+}
+button.primary { background: var(--ink); color: var(--paper); margin-top: 0.5rem; }
+button:disabled { opacity: 0.55; cursor: wait; }
+button.link {
+  background: none; border: none; padding: 0.25rem 0;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+.row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
+
+.flash {
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+}
+
+/* ---------- Header and tabs ---------- */
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+.meta { margin: 0; font-weight: 700; display: flex; gap: 0.6rem; align-items: baseline; }
+.streak {
+  background: var(--match);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.tabs {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.6rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 2px solid var(--ink);
+}
+.tab {
+  flex: 1;
+  max-width: 10rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0.6rem 0.5rem;
+}
+.tab.is-current { background: var(--ink); color: var(--paper); }
+
+/* ---------- Today ---------- */
+
+.question { margin-bottom: 1.5rem; }
+.question h1 {
+  font-size: clamp(1.9rem, 7.5vw, 2.6rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+  margin-bottom: 0.6rem;
+}
+.theme {
+  display: inline-block;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 999px;
+  padding: 0.05rem 0.65rem;
+}
+
+.answer-form textarea { font-size: 1.1rem; }
+
+.reveal { margin-bottom: 1.5rem; }
+.reveal .cell { margin-bottom: 0.25rem; }
+.lobe-labels {
+  display: flex;
+  max-width: 17rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  margin-bottom: 1rem;
+}
+.lobe-labels span { flex: 1; text-align: center; }
+.score { font-size: 1.15rem; }
+
+.result {
+  background: var(--paper-light);
+  border: 2px solid var(--ink);
+  border-radius: 20px;
+  padding: 1.1rem 1.1rem 1.2rem;
+  margin-bottom: 1rem;
+}
+.result h2 { font-size: 1.15rem; }
+
+.pair { margin: 0 0 0.75rem; display: grid; gap: 0.6rem; }
+.pair div { display: grid; gap: 0.1rem; }
+.pair dt { font-size: 0.9rem; color: var(--ink-soft); }
+.pair dd { margin: 0; font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
+
+.ai { font-size: 0.92rem; color: var(--ink-soft); margin-bottom: 0.75rem; }
+.ask { margin-bottom: 0.5rem; }
+
+.verdicts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.verdicts button { padding: 0.55rem 0.95rem; }
+.verdicts button.is-picked { background: var(--match); }
+
+/* ---------- Past days ---------- */
+
+.history { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
+.past {
+  border-bottom: 2px solid var(--ink);
+  padding: 0.5rem 0 0.75rem;
+}
+.past summary {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  cursor: pointer;
+  list-style: none;
+}
+.past summary::-webkit-details-marker { display: none; }
+.past summary > span:nth-child(2) { flex: 1; min-width: 0; }
+.past-date { display: block; font-size: 0.85rem; color: var(--ink-soft); margin: 0; }
+.past-q { display: block; font-weight: 700; margin: 0; line-height: 1.3; }
+.past-score { font-family: var(--display); font-weight: 800; font-size: 1.2rem; }
+.past details[open] .pair { margin-top: 0.85rem; }
+
+/* ---------- Demo bar ---------- */
+
+.demo-bar {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.6rem 1rem;
+  padding-top: max(0.6rem, env(safe-area-inset-top));
+  font-size: 0.9rem;
+}
+.demo-bar p { margin: 0 auto 0.4rem; max-width: 32rem; }
+.demo-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; max-width: 32rem; margin: 0 auto; }
+.demo-actions button {
+  font-size: 0.85rem;
+  padding: 0.35rem 0.75rem;
+  background: transparent;
+  color: var(--paper);
+  border-color: var(--paper);
+}
+
+.loading { padding: 3rem 0; color: var(--ink-soft); }
