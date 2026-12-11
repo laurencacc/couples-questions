@@ -41,20 +41,25 @@ class SupabaseBackend {
     });
   }
 
-  async sendSignInEmail(email) {
-    const redirect = window.location.origin + window.location.pathname;
-    const { error } = await this.sb.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: redirect },
-    });
+  // No email needed. Each phone gets an "anonymous" account the first time
+  // you start, join, or sign back in to a pair. Your pair code, name and
+  // PIN are how you get back to it on another phone.
+  async ensureSession() {
+    if (this.user) return;
+    const { data, error } = await this.sb.auth.signInAnonymously();
     if (error) throw error;
+    this.user = data.user;
   }
 
-  // For the 6-digit code in the email. Useful on iPhone when the app is
-  // saved to the home screen, because email links open in Safari instead.
-  async verifyCode(email, code) {
-    const { error } = await this.sb.auth.verifyOtp({ email, token: code, type: "email" });
+  async signBackIn(code, nickname, pin) {
+    await this.ensureSession();
+    const { data, error } = await this.sb.rpc("sign_back_in", {
+      p_code: code.trim().toUpperCase(),
+      p_nickname: nickname,
+      p_pin: pin,
+    });
     if (error) throw error;
+    if (data === "wrong_pin") throw new Error("That PIN is wrong.");
   }
 
   async signOut() {
@@ -77,19 +82,23 @@ class SupabaseBackend {
     return { me, couple, partner };
   }
 
-  async createCouple(nickname, timezone) {
+  async createCouple(nickname, timezone, pin) {
+    await this.ensureSession();
     const { data, error } = await this.sb.rpc("create_couple", {
       p_nickname: nickname,
       p_timezone: timezone,
+      p_pin: pin,
     });
     if (error) throw error;
     return data; // the pair code
   }
 
-  async joinCouple(code, nickname) {
+  async joinCouple(code, nickname, pin) {
+    await this.ensureSession();
     const { error } = await this.sb.rpc("join_couple", {
       p_code: code.trim().toUpperCase(),
       p_nickname: nickname,
+      p_pin: pin,
     });
     if (error) throw error;
   }
@@ -213,9 +222,19 @@ class DemoBackend {
     return this.user;
   }
   onAuthChange() {}
-  async sendSignInEmail() {}
-  async verifyCode() {}
+  async ensureSession() {}
   async signOut() {}
+
+  async signBackIn(code, nickname, pin) {
+    const couple = this.db.couples.find((c) => c.code === code.trim().toUpperCase());
+    const member = couple && this.db.members.find(
+      (m) => m.couple_id === couple.id && m.nickname.toLowerCase() === nickname.trim().toLowerCase()
+    );
+    if (!member) throw new Error("No one with that name in that pair.");
+    if (member.pin !== pin) throw new Error("That PIN is wrong.");
+    this.db.as = member.user_id;
+    this.save();
+  }
 
   async getMembership() {
     const me = this.db.members.find((m) => m.user_id === this.user.id) || null;
@@ -226,7 +245,7 @@ class DemoBackend {
     return { me, couple, partner };
   }
 
-  async createCouple(nickname, timezone) {
+  async createCouple(nickname, timezone, pin) {
     const code = makeCode();
     const couple = {
       id: "couple-" + Math.random().toString(36).slice(2),
@@ -235,17 +254,20 @@ class DemoBackend {
       start_date: localDay(timezone, this.db.dayOffset),
     };
     this.db.couples.push(couple);
-    this.db.members.push({ user_id: this.user.id, couple_id: couple.id, nickname });
+    this.db.members.push({ user_id: this.user.id, couple_id: couple.id, nickname, pin });
     this.save();
     return code;
   }
 
-  async joinCouple(code, nickname) {
+  async joinCouple(code, nickname, pin) {
     const couple = this.db.couples.find((c) => c.code === code.trim().toUpperCase());
     if (!couple) throw new Error("That code doesn't match any pair. Check it and try again.");
-    const count = this.db.members.filter((m) => m.couple_id === couple.id).length;
-    if (count >= 2) throw new Error("That pair already has two people.");
-    this.db.members.push({ user_id: this.user.id, couple_id: couple.id, nickname });
+    const others = this.db.members.filter((m) => m.couple_id === couple.id);
+    if (others.length >= 2) throw new Error("That pair already has two people.");
+    if (others.some((m) => m.nickname.toLowerCase() === nickname.toLowerCase())) {
+      throw new Error("Your partner already uses that name. Pick a different one.");
+    }
+    this.db.members.push({ user_id: this.user.id, couple_id: couple.id, nickname, pin });
     this.save();
   }
 

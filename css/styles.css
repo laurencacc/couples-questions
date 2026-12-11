@@ -290,3 +290,14 @@ button.link {
 }
 
 .loading { padding: 3rem 0; color: var(--ink-soft); }
+
+/* ---------- Start / join / sign back in ---------- */
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.75rem;
+}
+.choices .choice { padding: 0.55rem 0.95rem; }
+.choices .choice.is-current { background: var(--ink); color: var(--paper); }

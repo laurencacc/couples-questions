@@ -15,7 +15,7 @@ const state = {
   dayData: null,
   history: [],
   aiTried: new Set(),
-  pendingEmail: "",
+  pairMode: "start", // "start", "join" or "back"
   flash: "",
   busy: false,
 };
@@ -196,56 +196,44 @@ function demoBar() {
     </div>`;
 }
 
-function signInScreen() {
-  if (state.pendingEmail) {
-    return `
-      <section class="intro">
-        <h1 class="wordmark">Sharing a Brain Cell</h1>
-        <h2>Check your email</h2>
-        <p>We sent a sign-in link to <strong>${escape(state.pendingEmail)}</strong>.
-          Open it on this phone.</p>
-        <p>Saved this app to your home screen? Type the 6-digit code from the email instead.</p>
-        <form data-form="code" class="stack">
-          <label for="code">6-digit code</label>
-          <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code"
-            pattern="[0-9]{6}" maxlength="6" required>
-          <button class="primary" ${state.busy ? "disabled" : ""}>Sign in</button>
-        </form>
-        <button class="link" data-action="use-other-email">Use a different email</button>
-        ${flashHtml()}
-      </section>`;
-  }
+function pairScreen() {
+  const mode = state.pairMode;
+  const choice = (value, text) =>
+    `<button type="button" class="choice ${mode === value ? "is-current" : ""}" data-action="pair-mode"
+      data-mode="${value}" aria-pressed="${mode === value}">${text}</button>`;
+
+  const codeField = `
+    <label for="paircode">Pair code</label>
+    <input id="paircode" name="paircode" maxlength="6" autocapitalize="characters"
+      autocomplete="off" spellcheck="false" placeholder="e.g. K7MPQ2" required>`;
+  const nameField = `
+    <label for="nickname">${mode === "back" ? "Your name in the app" : "What should your partner call you?"}</label>
+    <input id="nickname" name="nickname" maxlength="30" required autocomplete="nickname">`;
+  const pinField = `
+    <label for="pin">${mode === "back" ? "Your PIN" : "Pick a PIN (4 to 8 numbers)"}</label>
+    <input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}"
+      minlength="4" maxlength="8" autocomplete="${mode === "back" ? "current-password" : "new-password"}" required>`;
+
+  const forms = {
+    start: `${nameField}${pinField}
+      <p class="fine">You'll need your name and PIN to sign in on a new phone.</p>
+      <button class="primary" ${state.busy ? "disabled" : ""}>Start a new pair</button>`,
+    join: `${codeField}${nameField}${pinField}
+      <p class="fine">You'll need your name and PIN to sign in on a new phone.</p>
+      <button class="primary" ${state.busy ? "disabled" : ""}>Join their pair</button>`,
+    back: `${codeField}${nameField}${pinField}
+      <button class="primary" ${state.busy ? "disabled" : ""}>Sign back in</button>`,
+  };
+
   return `
     <section class="intro">
       <h1 class="wordmark">Sharing a Brain Cell</h1>
       ${brainCell({ left: "match", right: "close", joined: true, label: "A brain cell with two lobes" })}
       <p class="lede">One question a day. Answer it for yourself, then guess what your partner said.</p>
-      <form data-form="email" class="stack">
-        <label for="email">Your email</label>
-        <input id="email" name="email" type="email" autocomplete="email" required>
-        <button class="primary" ${state.busy ? "disabled" : ""}>Email me a sign-in link</button>
-      </form>
-      <p class="fine">No password. We only use your email to sign you in.</p>
-      ${flashHtml()}
-    </section>`;
-}
-
-function pairScreen() {
-  return `
-    <section class="intro">
-      <h1 class="wordmark">Sharing a Brain Cell</h1>
-      <h2>Pair up with your partner</h2>
-      <p>One of you starts a pair and gets a code. The other one types it in.</p>
-      <form data-form="pair" class="stack">
-        <label for="nickname">What should your partner call you?</label>
-        <input id="nickname" name="nickname" maxlength="30" required autocomplete="nickname">
-        <button class="primary" name="mode" value="create" ${state.busy ? "disabled" : ""}>Start a new pair</button>
-        <p class="or">or</p>
-        <label for="paircode">Got a code from your partner?</label>
-        <input id="paircode" name="paircode" maxlength="6" autocapitalize="characters"
-          autocomplete="off" placeholder="e.g. K7MPQ2">
-        <button name="mode" value="join" ${state.busy ? "disabled" : ""}>Join their pair</button>
-      </form>
+      <div class="choices" role="group" aria-label="How do you want to start?">
+        ${choice("start", "Start a pair")}${choice("join", "Join a pair")}${choice("back", "Sign back in")}
+      </div>
+      <form data-form="pair" class="stack">${forms[mode]}</form>
       ${flashHtml()}
     </section>`;
 }
@@ -437,7 +425,12 @@ function settingsScreen() {
       <div><dt>Pair code</dt><dd>${escape(state.couple.code)}</dd></div>
       <div><dt>New question each day at midnight in</dt><dd>${escape(state.couple.timezone)}</dd></div>
     </dl>
-    ${state.backend.mode === "live" ? `<button data-action="sign-out">Sign out</button>` : ""}
+    <h2>Using another phone?</h2>
+    <p>Pick "Sign back in" and enter your pair code, your name, and your PIN.
+      Your past answers come with you.</p>
+    ${state.backend.mode === "live" ? `
+      <p class="fine">Signing out keeps your answers. You'll need your pair code, name and PIN to get back in.</p>
+      <button data-action="sign-out">Sign out</button>` : ""}
     <p class="fine">Questions so far: ${QUESTIONS.length} in the bank.</p>`;
 }
 
@@ -449,15 +442,21 @@ function render() {
   let body;
   let withNav = false;
   if (!state.backend) body = `<p class="loading">Loading…</p>`;
-  else if (!state.user) body = signInScreen();
-  else if (!state.me) body = pairScreen();
+  else if (!state.user || !state.me) body = pairScreen();
   else if (!state.partner) body = waitingForPartnerScreen();
   else {
     withNav = true;
     const screens = { today: todayScreen, history: historyScreen, settings: settingsScreen };
     body = header() + `<main>${screens[state.view]()}</main>`;
   }
+  // Keep whatever was typed, so a redraw (like after an error) doesn't wipe it.
+  const typed = {};
+  app.querySelectorAll("input[id], textarea[id]").forEach((el) => (typed[el.id] = el.value));
   app.innerHTML = demoBar() + `<div class="page">${body}</div>` + (withNav ? nav() : "");
+  for (const [id, value] of Object.entries(typed)) {
+    const el = document.getElementById(id);
+    if (el && !el.value) el.value = value;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -516,8 +515,8 @@ function friendlyError(err) {
   if (/no pair with that code|doesn't match/i.test(msg)) return "That code doesn't match any pair. Check it and try again.";
   if (/already has two/i.test(msg)) return "That pair already has two people.";
   if (/duplicate key|already answered/i.test(msg)) return "You already answered today.";
-  if (/token has expired|invalid/i.test(msg)) return "That code didn't work. It may have expired. Ask for a new email.";
-  if (/rate limit/i.test(msg)) return "Too many emails sent. Wait a minute, then try again.";
+  if (/anonymous sign-ins are disabled/i.test(msg)) return "Sign-in is turned off. In Supabase, turn on anonymous sign-ins (see README).";
+  if (/rate limit/i.test(msg)) return "Too many tries from this network. Wait a bit, then try again.";
   return msg;
 }
 
@@ -532,32 +531,24 @@ app.addEventListener("submit", (event) => {
   const b = state.backend;
 
   switch (form.dataset.form) {
-    case "email":
-      return act(async () => {
-        const email = data.get("email").trim();
-        await b.sendSignInEmail(email);
-        state.pendingEmail = email;
-      });
-
-    case "code":
-      return act(async () => {
-        await b.verifyCode(state.pendingEmail, data.get("code").trim());
-        state.pendingEmail = "";
-        await loadEverything();
-      });
-
     case "pair":
       return act(async () => {
-        const mode = event.submitter?.value || "create";
-        const nickname = data.get("nickname").trim();
+        const nickname = (data.get("nickname") || "").trim();
+        const pin = (data.get("pin") || "").trim();
+        const code = (data.get("paircode") || "").trim();
         if (!nickname) throw new Error("Add a name first.");
-        if (mode === "join") {
-          const code = (data.get("paircode") || "").trim();
-          if (code.length !== 6) throw new Error("Pair codes have 6 letters and numbers.");
-          await b.joinCouple(code, nickname);
-        } else {
+        if (!/^[0-9]{4,8}$/.test(pin)) throw new Error("Your PIN needs 4 to 8 numbers.");
+        if (state.pairMode !== "start" && code.length !== 6) {
+          throw new Error("Pair codes have 6 letters and numbers.");
+        }
+
+        if (state.pairMode === "start") {
           const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-          await b.createCouple(nickname, tz);
+          await b.createCouple(nickname, tz, pin);
+        } else if (state.pairMode === "join") {
+          await b.joinCouple(code, nickname, pin);
+        } else {
+          await b.signBackIn(code, nickname, pin);
         }
         await loadEverything();
       });
@@ -607,15 +598,15 @@ app.addEventListener("click", (event) => {
       return;
     }
 
-    case "use-other-email":
-      state.pendingEmail = "";
+    case "pair-mode":
+      state.pairMode = button.dataset.mode;
       state.flash = "";
       return render();
 
     case "sign-out":
       return act(async () => {
         await b.signOut();
-        Object.assign(state, { user: null, me: null, couple: null, partner: null, view: "today" });
+        Object.assign(state, { user: null, me: null, couple: null, partner: null, view: "today", pairMode: "back" });
       });
 
     case "demo-switch":

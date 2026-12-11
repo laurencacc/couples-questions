@@ -37,43 +37,24 @@ You need two free accounts: GitHub (hosts the website) and Supabase (stores the 
    The Project URL looks like `https://abcdefgh.supabase.co`. It is not the dashboard link in your browser's address bar.
 4. Paste both into `js/config.js`. These are safe to make public. The database rules decide who can see what.
 
-### 3. Set up email (custom SMTP)
+### 3. Add the PIN sign-in
 
-Supabase's built-in email only sends to people on your Supabase team, and only 2 emails an hour. It also won't let you edit the email text. So your partner can't sign in until you hook up your own email sender. A Gmail account works and is free.
+1. In **SQL Editor → New query**, paste in all of `supabase/02-passcode-pairing.sql` and click **Run**. (Run `schema.sql` first if you haven't yet.)
+2. Go to **Authentication → Sign In / Providers**. Turn on **Allow anonymous sign-ins**.
 
-**Make a Gmail app password:**
+That's it. No email setup needed.
 
-1. Go to [myaccount.google.com](https://myaccount.google.com) → **Security**. Turn on **2-Step Verification** if it's off.
-2. Go to [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). Name it "Supabase" and click **Create**.
-3. Copy the 16-letter password. You only see it once.
+How signing in works:
 
-**Add it to Supabase:**
+- Each phone gets its own account in the background. No email or password.
+- When you start or join a pair, you pick a name and a PIN (4 to 8 numbers).
+- On a new phone, or after clearing Safari, tap **Sign back in**. Enter your pair code, your name, and your PIN. Your old answers come with you.
+- After 5 wrong PINs, that name is locked for 15 minutes.
+- Nobody can read the PINs from the app, not even your partner. They're stored scrambled.
 
-1. Go to **Authentication → Emails → SMTP Settings**. Turn on **Enable custom SMTP**.
-2. Fill in:
-   - Sender email: your Gmail address
-   - Sender name: Sharing a Brain Cell
-   - Host: `smtp.gmail.com`
-   - Port: `465`
-   - Username: your full Gmail address
-   - Password: the app password, with no spaces
-3. Click **Save**.
+One iPhone thing to know: Safari and the home-screen app keep separate logins. If you start in Safari and then add it to your home screen, use **Sign back in** once in the home-screen app.
 
-Emails will come from your Gmail address, so your partner will see it. If you'd rather not, Brevo has a free plan that works the same way.
-
-### 4. Turn on email sign-in
-
-1. In Supabase, go to **Authentication → URL Configuration**.
-2. Set **Site URL** to your GitHub Pages address from step 1.
-3. Go to **Authentication → Emails → Templates → Magic Link**. Add this line so the email also has a 6-digit code:
-
-   ```
-   <p>Or type this code in the app: {{ .Token }}</p>
-   ```
-
-   Why: on iPhone, an app saved to the home screen can't open email links. The link opens in Safari instead. The code lets you sign in inside the app.
-
-### 5. Turn on the AI check (optional)
+### 4. Turn on the AI check (optional)
 
 Without this step, the app still works. You just won't see an AI score, and you judge each guess yourselves.
 
